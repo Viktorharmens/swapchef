@@ -13,6 +13,7 @@ alleen hoe er gezocht wordt. In vier stappen:
 3. Het eind van een samenstelling: "geitenkaas", "patentbloem", "walnoten".
    Alleen voor de woorden die een categorie als "heads" opgeeft, en niet als
    het eerste deel plantaardig of glutenvrij is ("kokosmelk", "rijstmeel").
+   Met "head_skip" krijgt een eindwoord zijn eigen lijst van zulke eerste delen.
 
 Missen is erger dan een keer te veel waarschuwen, maar een tool die bij
 "bloemkool" om gluten roept, gelooft niemand meer. Vandaar de lijsten hieronder.
@@ -34,7 +35,7 @@ _QUALIFIERS: list[tuple[str, frozenset[str]]] = [
     (r"vegan|vegane|veganistisch|veganistische|vega|plantaardig|plantaardige", _DIERLIJK),
     (r"vegetarisch|vegetarische",
      frozenset({"vis", "schaaldieren", "weekdieren", "vegetarisch", "halal", "koosjer"})),
-    (r"glutenvrij|glutenvrije", frozenset({"gluten"})),
+    (r"glutenvrij|glutenvrije", frozenset({"gluten", "fodmap"})),
     (r"lactosevrij|lactosevrije", frozenset({"lactose", "fodmap"})),
     (r"zuivelvrij|zuivelvrije", frozenset({"lactose"})),
     (r"suikervrij|suikervrije", frozenset({"suikervrij", "keto"})),
@@ -130,9 +131,20 @@ TRIGGER_FP_PREFIXES: dict[str, tuple[str, ...]] = {
     "vla": ("vlas",),
     "ui": ("uit",),
     "kers": ("kerst", "kerstomaat", "kerstomaten"),
+    # gebak (gluten) → gebakken ei, gebakken uitjes
+    "gebak": ("gebakken",),
+    "pasta": ("pastasaus",),
+    # krab (schaaldier) → krabbetjes zijn varkensribbetjes
+    "krab": ("krabbetje",),
+    "vlees": ("vleestoma",),
+    "suiker": ("suikererwt", "suikermaïs", "suikermais", "suikersnap"),
+    "pruim": ("pruimtoma",),
+    "appel": ("appelazijn", "appelciderazijn"),
+    "rode peper": ("rode peperkorrel", "rode peperbes"),
+    "groene peper": ("groene peperkorrel",),
     "paneer": ("paneermeel",),
     "oester": ("oesterzwam",),
-    "honing": ("honingmeloen",),
+    "honing": ("honingmeloen", "honingtoma"),
     "nier": ("nierbonen", "nierboon"),
 }
 
@@ -168,6 +180,7 @@ _TAILS = sorted({
     "tosti", "tostie", "pizza", "wrap", "sandwich", "hapje", "snack", "dip",
     "roerbak", "wok", "gyros", "shoarma", "kebab", "saucijs", "gehaktbal",
     "fricandeau", "confit", "rookvlees", "tentakel", "graat", "haring",
+    "mie", "bodem", "bodems", "dressing", "chips",
 }, key=len, reverse=True)
 _TAILS_ALT = "|".join(re.escape(t) for t in _TAILS)
 _ENDING = r"(?:en|eren|s|n|e|er|je|jes|tje|tjes|etje|etjes|pje|pjes|'s)"
@@ -194,7 +207,9 @@ def _false_compound(trigger: str, word: str, mapping: dict) -> bool:
     if not_meant and word.startswith(not_meant):
         return True
     rest = word[len(trigger):]
-    if mapping["_tail_exclude"] and rest.endswith(mapping["_tail_exclude"]):
+    # geitenkaas en kippenei zijn geen vlees; leverpastei wel
+    if (mapping["_tail_exclude"] and rest.endswith(mapping["_tail_exclude"])
+            and not rest.endswith("pastei")):
         return True
     if len(trigger) <= _SHORT:
         # "roombrie": room + nog een trigger van dezelfde categorie.
@@ -229,6 +244,8 @@ def compile_mapping(name: str, mapping: dict) -> dict:
         "_mask": re.compile(r"\b(?:" + "|".join(re.escape(e) for e in mask) + r")\w*") if mask else None,
         "_heads": tuple(sorted(mapping.get("heads", []), key=len, reverse=True)),
         "_compound_skip": tuple(mapping.get("compound_skip", ())),
+        # Per eindwoord een eigen lijst: "rijstmeel" is glutenvrij, "sesambrood" niet.
+        "_head_skip": {head: tuple(skip) for head, skip in mapping.get("head_skip", {}).items()},
         "_head_exceptions": frozenset(mapping.get("head_exceptions", ())),
         "_tail_exclude": tuple(mapping.get("tail_exclude", ())),
     }
@@ -314,7 +331,8 @@ def find_trigger(normalized: str, mapping: dict, *, substitute: bool = False) ->
             for head in heads:
                 if len(word) > len(head) and word.endswith(head):
                     stem = word[: -len(head)].rstrip("-")
-                    if skip and stem.startswith(skip):
+                    head_skip = mapping["_head_skip"].get(head, skip)
+                    if head_skip and stem.startswith(head_skip):
                         break
                     return head
     return None
