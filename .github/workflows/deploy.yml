@@ -17,7 +17,8 @@ jobs:
           COOLIFY_WEBHOOK_URL: ${{ secrets.COOLIFY_WEBHOOK_URL }}
           COOLIFY_TOKEN: ${{ secrets.COOLIFY_TOKEN }}
         run: |
-          STATUS=$(curl -s -o response.txt -w "%{http_code}" \
+          # Coolify neemt een deploy alleen nog aan als POST.
+          STATUS=$(curl -s -o response.txt -w "%{http_code}" -X POST \
             -H "Authorization: Bearer $COOLIFY_TOKEN" \
             "$COOLIFY_WEBHOOK_URL")
           echo "HTTP status: $STATUS"
