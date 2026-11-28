@@ -44,7 +44,7 @@ CASES = {
            "kipfilet|rundergehakt|1 portie granola|portobello|gemberbier|alcoholvrij bier|halal worst|vegetarische spekjes|rumoer|spekkoek|hamburgerbroodjes"),
  "fodmap": ("ui|knoflook|melk|appel|kersen|champignons|honing|tarwe",
             "kerstomaten|ijsbergsla|tomaten uit blik|lactosevrije melk|harde kaas|kokosmelk"),
- "keto": ("suiker|pasta|rijst|brood|bloem|aardappelen|honing", "bloemkool|zoete aardappel|Cakevorm"),
+ "keto": ("suiker|pasta|rijst|brood|bloem|aardappelen|honing|zoete aardappel", "bloemkool|Cakevorm"),
 }
 
 
