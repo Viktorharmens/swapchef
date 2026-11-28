@@ -4,6 +4,8 @@ on:
   push:
     tags:
       - "v*"
+  # Handmatig starten, om de webhook te testen zonder nieuwe tag.
+  workflow_dispatch:
 
 jobs:
   deploy:
@@ -11,11 +13,16 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Trigger Coolify deploy
+        env:
+          COOLIFY_WEBHOOK_URL: ${{ secrets.COOLIFY_WEBHOOK_URL }}
+          COOLIFY_TOKEN: ${{ secrets.COOLIFY_TOKEN }}
         run: |
-          STATUS=$(curl -s -o /dev/null -w "%{http_code}" \
-            -H "Authorization: Bearer ${{ secrets.COOLIFY_TOKEN }}" \
-            "${{ secrets.COOLIFY_WEBHOOK_URL }}")
+          STATUS=$(curl -s -o response.txt -w "%{http_code}" \
+            -H "Authorization: Bearer $COOLIFY_TOKEN" \
+            "$COOLIFY_WEBHOOK_URL")
           echo "HTTP status: $STATUS"
+          # Het antwoord van Coolify zegt waarom een deploy geweigerd is.
+          echo "Antwoord: $(head -c 500 response.txt)"
           echo "$STATUS" | grep -q "^2" \
             && echo "Deploy getriggerd." \
             || (echo "Deploy mislukt." && exit 1)
